@@ -35,7 +35,7 @@ st.set_page_config(
     layout="wide",
 )
 
-st.title("ðŸ“š Ask Questions About a PDF")
+st.title("Ask Questions About a PDF")
 st.caption(
     "Upload a PDF, then ask questions. Answers are grounded in the retrieved "
     "document text and include page references."
@@ -226,7 +226,7 @@ def generate_answer(question: str, retrieved_chunks: List[str], api_key: str) ->
 # ----------------------------------- Sidebar -----------------------------------
 
 with st.sidebar:
-    st.header("âš™ï¸ Settings")
+    st.header("Settings")
 
     uploaded_pdf = st.file_uploader(
         "Upload a PDF document",
