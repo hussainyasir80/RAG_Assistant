@@ -1,9 +1,26 @@
-import hashlib
-import os
-from typing import Dict, List, Tuple
+"""
+Streamlit PDF RAG application.
 
-import faiss
+Run locally:
+    pip install -r requirements.txt
+    streamlit run app.py
+
+The app answers questions using only text retrieved from the uploaded PDF.
+Scanned/image-only pages are skipped because this version does not include OCR.
+"""
+
+from typing import List, Tuple
+
 import numpy as np
+
+# FAISS is optional: some Streamlit Cloud environments cannot load its native
+# library. In that case, use a small NumPy cosine-similarity index instead.
+try:
+    import faiss  # type: ignore
+    FAISS_AVAILABLE = True
+except (ImportError, OSError):
+    faiss = None
+    FAISS_AVAILABLE = False
 import streamlit as st
 from groq import Groq
 from pypdf import PdfReader
@@ -42,11 +59,28 @@ def load_embedding_model() -> SentenceTransformer:
     return SentenceTransformer(EMBEDDING_MODEL_NAME)
 
 
+class NumpyVectorIndex:
+    """Small FAISS-compatible fallback based on normalized NumPy vectors."""
+
+    def __init__(self) -> None:
+        self.vectors = np.empty((0, 0), dtype="float32")
+
+    def add(self, vectors: np.ndarray) -> None:
+        self.vectors = np.asarray(vectors, dtype="float32")
+
+    def search(self, query_vectors: np.ndarray, k: int):
+        scores = np.asarray(query_vectors, dtype="float32") @ self.vectors.T
+        # Return results from highest to lowest similarity.
+        order = np.argsort(-scores, axis=1)[:, :k]
+        best_scores = np.take_along_axis(scores, order, axis=1)
+        return best_scores, order.astype("int64")
+
+
 @st.cache_resource(show_spinner="Building the PDF search index...")
 def build_faiss_index(
     file_bytes: bytes,
     file_name: str,
-) -> Tuple[faiss.Index, List[str]]:
+) -> Tuple[object, List[str]]:
     """
     Extract, chunk, embed, and index a PDF.
 
@@ -111,8 +145,15 @@ def build_faiss_index(
         show_progress_bar=False,
     ).astype("float32")
 
-    index = faiss.IndexFlatIP(embeddings.shape[1])
-    index.add(embeddings)
+    if FAISS_AVAILABLE:
+        # FAISS provides fast vector search when its native library is available.
+        index = faiss.IndexFlatIP(embeddings.shape[1])
+        index.add(embeddings)
+    else:
+        # NumPy fallback prevents an import-time crash on platforms where FAISS
+        # cannot be installed or its native library cannot be loaded.
+        index = NumpyVectorIndex()
+        index.add(embeddings)
 
     return index, chunks
 
@@ -121,7 +162,7 @@ def build_faiss_index(
 
 def retrieve_chunks(
     question: str,
-    index: faiss.Index,
+    index: object,
     chunks: List[str],
     model: SentenceTransformer,
     k: int = RETRIEVAL_K,
@@ -242,6 +283,13 @@ st.success(
     f"PDF ready: **{uploaded_pdf.name}** Â· "
     f"{len(document_chunks)} searchable text chunks"
 )
+if FAISS_AVAILABLE:
+    st.caption("Vector search: FAISS")
+else:
+    st.info(
+        "FAISS could not be loaded in this environment, so the app is using "
+        "NumPy vector search instead. The PDF Q&A features will still work."
+    )
 
 if "messages" not in st.session_state:
     # Each assistant item stores its answer and the exact retrieved chunks
