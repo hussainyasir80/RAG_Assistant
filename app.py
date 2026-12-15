@@ -302,7 +302,7 @@ for message in st.session_state.messages:
         st.markdown(message["content"])
 
         if message["role"] == "assistant" and message.get("retrieved_chunks") is not None:
-            with st.expander("ðŸ” View Retrieved RAG Chunks"):
+            with st.expander("View Retrieved RAG Chunks"):
                 for number, chunk in enumerate(message["retrieved_chunks"], start=1):
                     st.markdown(f"**Retrieved chunk {number}**")
                     st.code(chunk, language="text")
@@ -352,7 +352,7 @@ if question:
                 retrieved = []
                 st.error(answer)
 
-        with st.expander("ðŸ” View Retrieved RAG Chunks"):
+        with st.expander("View Retrieved RAG Chunks"):
             if retrieved:
                 for number, chunk in enumerate(retrieved, start=1):
                     st.markdown(f"**Retrieved chunk {number}**")
