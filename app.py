@@ -1,14 +1,3 @@
-"""
-Streamlit PDF RAG application.
-
-Run locally:
-    pip install -r requirements.txt
-    streamlit run app.py
-
-The app answers questions using only text retrieved from the uploaded PDF.
-Scanned/image-only pages are skipped because this version does not include OCR.
-"""
-
 import hashlib
 import os
 from typing import Dict, List, Tuple
